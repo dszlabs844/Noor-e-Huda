@@ -927,9 +927,19 @@ fun SettingsScreen(
     if (showDeveloperDialog) {
         AlertDialog(
             onDismissRequest = { showDeveloperDialog = false },
-            title = { Text(AppConfig.DEVELOPER_NAME) },
+            title = { Text("About Developer") },
             text = {
-                Text("Crafted with care by ${AppConfig.DEVELOPER_NAME} to provide a calm, fast, and reliable offline-first Islamic companion.\n\nSupport: ${AppConfig.SUPPORT_EMAIL}")
+                Text(
+                    """
+                    M Wasif DSZ
+                    Developer & Creator
+                    میرا نام M Wasif DSZ ہے۔ ہم ایسی کارآمد ایپس، ویب سائٹس اور سمارٹ ٹولز بناتے ہیں جو روزمرہ زندگی کو آسان بنائیں۔
+                    DSZ (Dera Shah Zubair) ہمارا ڈیجیٹل برانڈ ہے، جہاں خیالات کو عملی ٹیکنالوجی میں بدلا جاتا ہے۔
+                    آپ کی رائے اور سپورٹ ہی ہماری بہتری کی وجہ ہے۔ ❤️
+                    🇵🇰 Made in Pakistan
+                    Powered by DSZ Labs
+                    """.trimIndent()
+                )
             },
             confirmButton = {
                 TextButton(onClick = { showDeveloperDialog = false }) { Text("Close") }
