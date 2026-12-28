@@ -1,0 +1,6 @@
+{
+  "name": "Noor-e-Huda",
+  "description": "100% offline-first Islamic app with complete Quran-e-Majeed (114 Surahs, 30 Paras, 6,236 Ayat), Prayer Times, Qibla Compass, Tasbeeh Counter, Duas, and Kids Mode.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

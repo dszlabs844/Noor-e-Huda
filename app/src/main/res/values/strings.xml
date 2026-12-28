@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">Noor-e-Huda</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_quran">Quran</string>
+    <string name="nav_qibla">Qibla</string>
+    <string name="nav_tasbeeh">Tasbeeh</string>
+    <string name="nav_settings">Settings</string>
+    <string name="action_back">Back</string>
+    <string name="action_bookmark">Bookmark</string>
+    <string name="action_play_audio">Play recitation</string>
+    <string name="action_stop_audio">Stop recitation</string>
+    <string name="bismillah_arabic">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</string>
+    <string name="bismillah_translation">In the name of Allah, the Entirely Merciful, the Especially Merciful</string>
+</resources>
