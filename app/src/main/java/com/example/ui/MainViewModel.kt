@@ -5,7 +5,11 @@ import android.location.Location
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.AppConfig
+import com.example.core.ApkDownloadState
+import com.example.core.ApkVerificationResult
 import com.example.core.BackupExporter
+import com.example.core.GitHubReleaseInfo
+import com.example.core.GitHubReleaseUpdater
 import com.example.core.GitHubUpdateChecker
 import com.example.core.ManifestFetchResult
 import com.example.core.NetworkConnectivityMonitor
@@ -13,7 +17,9 @@ import com.example.core.NextPrayerInfo
 import com.example.core.PrayerSchedule
 import com.example.core.PrayerTimesCalculator
 import com.example.core.QiblaCalculator
+import com.example.core.ReleaseCheckResult
 import com.example.core.TtsAudioHelper
+import kotlinx.coroutines.Dispatchers
 import com.example.data.content.IslamicContent
 import com.example.data.content.OfflineCity
 import com.example.data.local.AyahBookmarkEntity
@@ -156,10 +162,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _openBrowserUrlEvent = MutableStateFlow<String?>(null)
     val openBrowserUrlEvent: StateFlow<String?> = _openBrowserUrlEvent.asStateFlow()
 
+    private val _availableRelease = MutableStateFlow<GitHubReleaseInfo?>(null)
+    val availableRelease: StateFlow<GitHubReleaseInfo?> = _availableRelease.asStateFlow()
+
+    private val _showUpdateDialog = MutableStateFlow(false)
+    val showUpdateDialog: StateFlow<Boolean> = _showUpdateDialog.asStateFlow()
+
+    private val _apkDownloadState = MutableStateFlow<ApkDownloadState>(ApkDownloadState.Idle)
+    val apkDownloadState: StateFlow<ApkDownloadState> = _apkDownloadState.asStateFlow()
+
+    private val _releaseCheckResult = MutableStateFlow<ReleaseCheckResult?>(null)
+    val releaseCheckResult: StateFlow<ReleaseCheckResult?> = _releaseCheckResult.asStateFlow()
+
+    private val _isCheckingRelease = MutableStateFlow(false)
+    val isCheckingRelease: StateFlow<Boolean> = _isCheckingRelease.asStateFlow()
+
+    private var downloadJob: Job? = null
     private var autoCheckedForOnline = false
+    private var autoCheckedGitHubRelease = false
 
     init {
         networkMonitor.start()
+        viewModelScope.launch(Dispatchers.IO) {
+            GitHubReleaseUpdater.cleanupOldDownloads(application)
+        }
         loadQuranData()
         startPrayerTicker()
         observePreferencesForPrayer()
@@ -216,6 +242,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun observeConnectivityForAutoUpdate() {
         viewModelScope.launch {
             isOnline.collect { online ->
+                if (online && !autoCheckedGitHubRelease) {
+                    autoCheckedGitHubRelease = true
+                    checkGitHubReleaseInternal(manual = false)
+                }
                 if (online && !autoCheckedForOnline && updatePrefs.value.autoCheckEnabled && AppConfig.isUpdateSystemConfigured) {
                     autoCheckedForOnline = true
                     performUpdateSync(manual = false)
@@ -590,9 +620,130 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      * 4. If nothing is new or offline -> sets tiny inline status text and returns cleanly.
      */
     fun checkForUpdatesDirectly() {
-        if (_updateSyncStatus.value is UpdateSyncStatus.Checking) return
-        viewModelScope.launch {
-            performUpdateSync(manual = true)
+        val existing = _availableRelease.value
+        if (existing != null && _apkDownloadState.value !is ApkDownloadState.Idle) {
+            _showUpdateDialog.value = true
+            return
+        }
+        if (!_isCheckingRelease.value) {
+            viewModelScope.launch {
+                checkGitHubReleaseInternal(manual = true)
+            }
+        }
+        if (AppConfig.isUpdateSystemConfigured && _updateSyncStatus.value !is UpdateSyncStatus.Checking) {
+            viewModelScope.launch {
+                performUpdateSync(manual = true)
+            }
+        }
+    }
+
+    private suspend fun checkGitHubReleaseInternal(manual: Boolean) {
+        _isCheckingRelease.value = true
+        val result = GitHubReleaseUpdater.checkLatestRelease(
+            context = getApplication(),
+            isOnline = isOnline.value
+        )
+        _isCheckingRelease.value = false
+        _releaseCheckResult.value = result
+
+        when (result) {
+            is ReleaseCheckResult.UpdateAvailable -> {
+                _availableRelease.value = result.release
+                _showUpdateDialog.value = true
+            }
+            is ReleaseCheckResult.UpToDate -> {
+                _availableRelease.value = null
+                if (!manual) _showUpdateDialog.value = false
+            }
+            is ReleaseCheckResult.NoInternet,
+            is ReleaseCheckResult.RateLimited,
+            is ReleaseCheckResult.NoRelease,
+            is ReleaseCheckResult.Error -> {
+                // Never crash or block the app on failed update checks.
+            }
+        }
+    }
+
+    fun openUpdateDialog() {
+        if (_availableRelease.value != null) {
+            _showUpdateDialog.value = true
+        }
+    }
+
+    fun dismissUpdateDialog() {
+        val release = _availableRelease.value
+        if (release?.isForceUpdate == true) return
+        _showUpdateDialog.value = false
+        if (_apkDownloadState.value is ApkDownloadState.Failed) {
+            _apkDownloadState.value = ApkDownloadState.Idle
+        }
+    }
+
+    fun startApkDownloadAndVerify() {
+        val release = _availableRelease.value ?: return
+        if (_apkDownloadState.value is ApkDownloadState.Downloading ||
+            _apkDownloadState.value is ApkDownloadState.Verifying
+        ) {
+            return
+        }
+        downloadJob?.cancel()
+        downloadJob = viewModelScope.launch {
+            _apkDownloadState.value = ApkDownloadState.Downloading(progress = 0f, bytesRead = 0L, totalBytes = release.apkSizeBytes)
+            val appCtx = getApplication<Application>()
+            val downloadResult = GitHubReleaseUpdater.downloadApkWithProgress(
+                context = appCtx,
+                release = release
+            ) { bytesRead, totalBytes ->
+                val progress = if (totalBytes > 0L) (bytesRead.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f) else -1f
+                _apkDownloadState.value = ApkDownloadState.Downloading(progress, bytesRead, totalBytes)
+            }
+
+            downloadResult.onFailure { err ->
+                _apkDownloadState.value = ApkDownloadState.Failed(
+                    err.message ?: "Download failed. Please retry."
+                )
+                return@launch
+            }
+
+            val apkFile = downloadResult.getOrNull() ?: run {
+                _apkDownloadState.value = ApkDownloadState.Failed("Downloaded APK file is unavailable.")
+                return@launch
+            }
+
+            _apkDownloadState.value = ApkDownloadState.Verifying
+            val verification = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                GitHubReleaseUpdater.verifyDownloadedApk(appCtx, apkFile)
+            }
+
+            when (verification) {
+                is ApkVerificationResult.Valid -> {
+                    if (GitHubReleaseUpdater.canRequestPackageInstalls(appCtx)) {
+                        _apkDownloadState.value = ApkDownloadState.ReadyToInstall(verification.apkFile, verification.versionCode)
+                    } else {
+                        _apkDownloadState.value = ApkDownloadState.PermissionRequired(verification.apkFile, verification.versionCode)
+                    }
+                }
+                is ApkVerificationResult.Invalid -> {
+                    _apkDownloadState.value = ApkDownloadState.Failed(verification.reason)
+                }
+            }
+        }
+    }
+
+    fun cancelApkDownload() {
+        downloadJob?.cancel()
+        downloadJob = null
+        viewModelScope.launch(Dispatchers.IO) {
+            GitHubReleaseUpdater.cleanupOldDownloads(getApplication())
+        }
+        _apkDownloadState.value = ApkDownloadState.Idle
+    }
+
+    fun onUnknownAppsPermissionReturned(granted: Boolean, apkFile: java.io.File, versionCode: Long) {
+        _apkDownloadState.value = if (granted) {
+            ApkDownloadState.ReadyToInstall(apkFile, versionCode)
+        } else {
+            ApkDownloadState.PermissionRequired(apkFile, versionCode)
         }
     }
 
@@ -703,6 +854,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     override fun onCleared() {
         super.onCleared()
+        downloadJob?.cancel()
         networkMonitor.stop()
         ttsHelper.shutdown()
     }

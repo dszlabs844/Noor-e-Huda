@@ -5,8 +5,13 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.core.net.toUri
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -34,6 +39,8 @@ import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.TouchApp
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -55,12 +62,15 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.core.AdManager
+import com.example.core.ApkDownloadState
+import com.example.core.GitHubReleaseUpdater
 import com.example.data.content.IslamicContent
 import com.example.ui.AppScreen
 import com.example.ui.MainViewModel
 import com.example.ui.QuranLoadState
 import com.example.ui.TopDestination
 import com.example.ui.components.BannerAdSlot
+import com.example.ui.components.GitHubUpdateDialog
 import com.example.ui.screens.DuasScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.KidsModeScreen
@@ -108,6 +118,11 @@ fun NoorEHudaRoot(vm: MainViewModel = viewModel()) {
     val updatePrefs by vm.updatePrefs.collectAsStateWithLifecycle()
     val updateSyncStatus by vm.updateSyncStatus.collectAsStateWithLifecycle()
     val openBrowserUrl by vm.openBrowserUrlEvent.collectAsStateWithLifecycle()
+    val availableRelease by vm.availableRelease.collectAsStateWithLifecycle()
+    val showUpdateDialog by vm.showUpdateDialog.collectAsStateWithLifecycle()
+    val apkDownloadState by vm.apkDownloadState.collectAsStateWithLifecycle()
+    val releaseCheckResult by vm.releaseCheckResult.collectAsStateWithLifecycle()
+    val isCheckingRelease by vm.isCheckingRelease.collectAsStateWithLifecycle()
     val isOnline by vm.isOnline.collectAsStateWithLifecycle()
     val currentScreen by vm.currentScreen.collectAsStateWithLifecycle()
     val selectedTab by vm.selectedTab.collectAsStateWithLifecycle()
@@ -122,6 +137,39 @@ fun NoorEHudaRoot(vm: MainViewModel = viewModel()) {
     val kidsCompleted by vm.kidsCompletedItems.collectAsStateWithLifecycle()
     val searchResults by vm.searchResults.collectAsStateWithLifecycle()
     val playingAudioKey by vm.ttsHelper.playingKey.collectAsStateWithLifecycle()
+
+    var pendingInstallFile by remember { mutableStateOf<Pair<java.io.File, Long>?>(null) }
+
+    val launchApkInstaller: (java.io.File) -> Unit = { apkFile ->
+        runCatching {
+            context.startActivity(GitHubReleaseUpdater.createInstallIntent(context, apkFile))
+        }
+    }
+
+    val unknownAppsLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) {
+        val pending = pendingInstallFile
+        if (pending != null) {
+            val granted = GitHubReleaseUpdater.canRequestPackageInstalls(context)
+            vm.onUnknownAppsPermissionReturned(granted, pending.first, pending.second)
+            if (granted) {
+                pendingInstallFile = null
+                launchApkInstaller(pending.first)
+            }
+        }
+    }
+
+    // Auto-launch installer once verified APK is ready and permission is already granted.
+    LaunchedEffect(apkDownloadState) {
+        val ready = apkDownloadState as? ApkDownloadState.ReadyToInstall ?: return@LaunchedEffect
+        if (GitHubReleaseUpdater.canRequestPackageInstalls(context)) {
+            launchApkInstaller(ready.apkFile)
+        } else {
+            pendingInstallFile = ready.apkFile to ready.versionCode
+            vm.onUnknownAppsPermissionReturned(false, ready.apkFile, ready.versionCode)
+        }
+    }
 
     val isRtl = IslamicContent.supportedLanguages.firstOrNull { it.first == prefs.languageCode }?.third == true
     val effectiveDarkTheme = when (remoteTheme.mode.lowercase()) {
@@ -292,7 +340,10 @@ fun NoorEHudaRoot(vm: MainViewModel = viewModel()) {
                                             onSetLiveContentSync = vm::setLiveContentSync,
                                             onSetDynamicSettingsEnabled = vm::setDynamicSettingsEnabled,
                                             onSetPreferChromeFallback = vm::setPreferChromeFallback,
-                                            onOpenInternalRoute = vm::openSafeInternalRoute
+                                            onOpenInternalRoute = vm::openSafeInternalRoute,
+                                            availableRelease = availableRelease,
+                                            releaseCheckResult = releaseCheckResult,
+                                            isCheckingRelease = isCheckingRelease
                                         )
                                     }
                                 }
@@ -315,10 +366,15 @@ fun NoorEHudaRoot(vm: MainViewModel = viewModel()) {
                                             selected = selected,
                                             onClick = { vm.selectTab(item.destination) },
                                             icon = {
-                                                Icon(
-                                                    imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
-                                                    contentDescription = stringResource(item.labelRes)
-                                                )
+                                                val showBadge = item.destination == TopDestination.SETTINGS && availableRelease != null
+                                                BadgedBox(
+                                                    badge = { if (showBadge) Badge() }
+                                                ) {
+                                                    Icon(
+                                                        imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
+                                                        contentDescription = stringResource(item.labelRes)
+                                                    )
+                                                }
                                             },
                                             label = { Text(stringResource(item.labelRes)) },
                                             modifier = Modifier.testTag("nav_${item.destination.route}")
@@ -351,10 +407,15 @@ fun NoorEHudaRoot(vm: MainViewModel = viewModel()) {
                                                     selected = selected,
                                                     onClick = { vm.selectTab(item.destination) },
                                                     icon = {
-                                                        Icon(
-                                                            imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
-                                                            contentDescription = stringResource(item.labelRes)
-                                                        )
+                                                        val showBadge = item.destination == TopDestination.SETTINGS && availableRelease != null
+                                                        BadgedBox(
+                                                            badge = { if (showBadge) Badge() }
+                                                        ) {
+                                                            Icon(
+                                                                imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
+                                                                contentDescription = stringResource(item.labelRes)
+                                                            )
+                                                        }
                                                     },
                                                     label = { Text(stringResource(item.labelRes)) },
                                                     modifier = Modifier.testTag("nav_${item.destination.route}")
@@ -481,6 +542,37 @@ fun NoorEHudaRoot(vm: MainViewModel = viewModel()) {
                     )
                 }
             }
+        }
+
+        val activeRelease = availableRelease
+        if (activeRelease != null && (showUpdateDialog || activeRelease.isForceUpdate)) {
+            GitHubUpdateDialog(
+                release = activeRelease,
+                downloadState = apkDownloadState,
+                onUpdateClick = vm::startApkDownloadAndVerify,
+                onLaterClick = vm::dismissUpdateDialog,
+                onCancelDownload = vm::cancelApkDownload,
+                onGrantPermissionAndInstall = { file, versionCode ->
+                    pendingInstallFile = file to versionCode
+                    runCatching {
+                        unknownAppsLauncher.launch(
+                            GitHubReleaseUpdater.createUnknownAppsSettingsIntent(context)
+                        )
+                    }
+                },
+                onInstallVerifiedApk = { file ->
+                    if (GitHubReleaseUpdater.canRequestPackageInstalls(context)) {
+                        launchApkInstaller(file)
+                    } else {
+                        pendingInstallFile = file to activeRelease.buildNumber.toLong()
+                        runCatching {
+                            unknownAppsLauncher.launch(
+                                GitHubReleaseUpdater.createUnknownAppsSettingsIntent(context)
+                            )
+                        }
+                    }
+                }
+            )
         }
     }
 }

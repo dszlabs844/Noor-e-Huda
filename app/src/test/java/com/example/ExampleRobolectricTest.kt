@@ -2,7 +2,9 @@ package com.example
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.example.core.GitHubReleaseUpdater
 import com.example.core.GitHubUpdateChecker
+import com.example.core.ReleaseCheckResult
 import com.example.data.preferences.LiveContentState
 import com.example.data.preferences.RemoteBannerConfig
 import com.example.data.preferences.RemoteThemeConfig
@@ -211,5 +213,67 @@ class ExampleRobolectricTest {
 
         val roundTrip = RemoteThemeConfig.fromJsonString(theme.toJsonString())
         assertEquals(theme, roundTrip)
+    }
+
+    @Test
+    fun `github release tag parsing and force update handling`() {
+        assertEquals(57, GitHubReleaseUpdater.parseBuildNumberFromTag("build-57"))
+        assertEquals(100, GitHubReleaseUpdater.parseBuildNumberFromTag("BUILD-100"))
+        assertEquals(null, GitHubReleaseUpdater.parseBuildNumberFromTag("v1.0.2"))
+        assertEquals(null, GitHubReleaseUpdater.parseBuildNumberFromTag("build-abc"))
+
+        assertTrue(GitHubReleaseUpdater.isForceUpdate("Critical security fix [force]\nPlease update."))
+        assertTrue(GitHubReleaseUpdater.isForceUpdate("[FORCE] Required"))
+        assertFalse(GitHubReleaseUpdater.isForceUpdate("Regular bug fixes"))
+        assertEquals("Critical security fix\nPlease update.", GitHubReleaseUpdater.stripForceTag("Critical security fix [force]\nPlease update."))
+    }
+
+    @Test
+    fun `github release json detects update, force flag, up to date, and missing apk`() {
+        val updateJson = """
+            {
+              "tag_name": "build-57",
+              "name": "Noor-e-Huda Build 57",
+              "body": "Faster Quran search [force]\nImproved Qibla calibration",
+              "html_url": "https://github.com/USERNAME/REPO/releases/tag/build-57",
+              "draft": false,
+              "prerelease": false,
+              "assets": [
+                {
+                  "name": "checksums.txt",
+                  "size": 128,
+                  "browser_download_url": "https://github.com/USERNAME/REPO/releases/download/build-57/checksums.txt"
+                },
+                {
+                  "name": "noor-e-huda-release.apk",
+                  "size": 20971520,
+                  "browser_download_url": "https://github.com/USERNAME/REPO/releases/download/build-57/noor-e-huda-release.apk"
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val avail = GitHubReleaseUpdater.parseLatestReleaseJson(updateJson, installedVersionCode = 1)
+        assertTrue(avail is ReleaseCheckResult.UpdateAvailable)
+        val release = (avail as ReleaseCheckResult.UpdateAvailable).release
+        assertEquals(57, release.buildNumber)
+        assertEquals("build-57", release.tagName)
+        assertTrue(release.isForceUpdate)
+        assertFalse(release.cleanNotes.contains("[force]", ignoreCase = true))
+        assertEquals("noor-e-huda-release.apk", release.apkAssetName)
+        assertEquals(20971520L, release.apkSizeBytes)
+
+        val upToDate = GitHubReleaseUpdater.parseLatestReleaseJson(updateJson, installedVersionCode = 57)
+        assertTrue(upToDate is ReleaseCheckResult.UpToDate)
+
+        val noApkJson = """
+            {
+              "tag_name": "build-60",
+              "body": "Notes only",
+              "assets": []
+            }
+        """.trimIndent()
+        val noApk = GitHubReleaseUpdater.parseLatestReleaseJson(noApkJson, installedVersionCode = 1)
+        assertTrue(noApk is ReleaseCheckResult.NoRelease)
     }
 }

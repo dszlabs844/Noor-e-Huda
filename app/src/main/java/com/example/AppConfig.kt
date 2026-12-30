@@ -8,6 +8,10 @@ object AppConfig {
     const val DEVELOPER_NAME = "DSZ Studio"
     const val SUPPORT_EMAIL = "dszlabs.844@gmail.com"
 
+    // Public GitHub repository for the in-app GitHub Releases APK updater (replace USERNAME/REPO with yours).
+    const val GITHUB_REPO = "dszlabs844/Noor-e-Huda"
+    const val GITHUB_LATEST_RELEASE_API_URL = "https://api.github.com/repos/$GITHUB_REPO/releases/latest"
+
     /**
      * =========================================================================
      * MULTI-CHANNEL ZERO-LOGIN UPDATE SYSTEM (`version.json` + FAILOVER MIRRORS)

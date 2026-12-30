@@ -94,8 +94,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import com.example.AppConfig
+import com.example.core.GitHubReleaseInfo
 import com.example.core.GitHubUpdateChecker
+import com.example.core.ReleaseCheckResult
 import com.example.data.content.IslamicContent
 import com.example.data.content.OfflineCity
 import com.example.data.preferences.DynamicSettingsItem
@@ -145,7 +149,10 @@ fun SettingsScreen(
     onSetPreferChromeFallback: (Boolean) -> Unit,
     onOpenInternalRoute: (String) -> Unit,
     modifier: Modifier = Modifier,
-    remoteTheme: RemoteThemeConfig = RemoteThemeConfig()
+    remoteTheme: RemoteThemeConfig = RemoteThemeConfig(),
+    availableRelease: GitHubReleaseInfo? = null,
+    releaseCheckResult: ReleaseCheckResult? = null,
+    isCheckingRelease: Boolean = false
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -433,22 +440,27 @@ fun SettingsScreen(
 
         // Section 4: App Updates & Live Sync (Zero-login, zero-popup direct behavior)
         item {
-            val isChecking = updateSyncStatus is UpdateSyncStatus.Checking
+            val isChecking = isCheckingRelease || updateSyncStatus is UpdateSyncStatus.Checking
             val dateFmt = remember { SimpleDateFormat("MMM d, h:mm a", Locale.getDefault()) }
             val lastCheckedLabel = if (liveContent.lastCheckedEpochMs > 0L) {
                 dateFmt.format(Date(liveContent.lastCheckedEpochMs))
             } else {
                 "Never"
             }
-            val inlineStatusText = when (updateSyncStatus) {
-                is UpdateSyncStatus.Idle -> null
-                is UpdateSyncStatus.Checking -> "Checking…"
-                is UpdateSyncStatus.UpToDate -> "Up to date"
-                is UpdateSyncStatus.ContentUpdated -> "Rev ${updateSyncStatus.revision} synced"
-                is UpdateSyncStatus.OpeningBrowser -> "Opening ${updateSyncStatus.versionName}…"
-                is UpdateSyncStatus.Offline -> "Offline"
-                is UpdateSyncStatus.Unavailable -> "Unavailable"
-                is UpdateSyncStatus.NotConfigured -> "Not configured"
+            val inlineStatusText = when {
+                isChecking -> "Checking…"
+                availableRelease != null -> "Update ${availableRelease.tagName}"
+                releaseCheckResult is ReleaseCheckResult.UpToDate -> "Up to date"
+                releaseCheckResult is ReleaseCheckResult.NoInternet -> "No internet"
+                releaseCheckResult is ReleaseCheckResult.RateLimited -> "Rate limited"
+                releaseCheckResult is ReleaseCheckResult.NoRelease -> "No release"
+                releaseCheckResult is ReleaseCheckResult.Error -> "Check failed"
+                updateSyncStatus is UpdateSyncStatus.UpToDate -> "Up to date"
+                updateSyncStatus is UpdateSyncStatus.ContentUpdated -> "Rev ${updateSyncStatus.revision} synced"
+                updateSyncStatus is UpdateSyncStatus.OpeningBrowser -> "Opening ${updateSyncStatus.versionName}…"
+                updateSyncStatus is UpdateSyncStatus.Offline -> "Offline"
+                updateSyncStatus is UpdateSyncStatus.Unavailable -> "Unavailable"
+                else -> null
             }
             val statusSubtitle = buildString {
                 append("v$installedVersionName (Build $installedVersionCode)")
@@ -457,41 +469,67 @@ fun SettingsScreen(
             }
 
             SettingsSectionCard(title = "App Updates & Live Sync") {
-                SettingsActionRow(
-                    icon = Icons.Outlined.SystemUpdate,
-                    title = "Check for Updates",
-                    subtitle = statusSubtitle,
-                    trailing = {
-                        when {
-                            isChecking -> CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp
-                            )
-                            inlineStatusText != null -> Surface(
-                                shape = RoundedCornerShape(50),
-                                color = MaterialTheme.colorScheme.secondaryContainer
-                            ) {
-                                Text(
-                                    text = inlineStatusText,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier
-                                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                                        .testTag("settings_update_inline_status")
-                                )
-                            }
-                            else -> Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onCheckUpdates)
+                        .padding(horizontal = 16.dp, vertical = 14.dp)
+                        .testTag("settings_update_row"),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    BadgedBox(
+                        badge = { if (availableRelease != null) Badge() }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.SystemUpdate,
+                            contentDescription = "Check for Updates",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Check for Updates",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = statusSubtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    when {
+                        isChecking -> CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp
+                        )
+                        inlineStatusText != null -> Surface(
+                            shape = RoundedCornerShape(50),
+                            color = if (availableRelease != null) MaterialTheme.colorScheme.primaryContainer
+                            else MaterialTheme.colorScheme.secondaryContainer
+                        ) {
+                            Text(
+                                text = inlineStatusText,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (availableRelease != null) MaterialTheme.colorScheme.onPrimaryContainer
+                                else MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                                    .testTag("settings_update_inline_status")
                             )
                         }
-                    },
-                    onClick = onCheckUpdates,
-                    testTag = "settings_update_row"
-                )
+                        else -> Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Column(
                     modifier = Modifier
@@ -505,10 +543,7 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = "Source: ${
-                            if (!AppConfig.isUpdateSystemConfigured) "Offline (endpoint not set)"
-                            else liveContent.lastSourceStatus
-                        }",
+                        text = "Source: GitHub Releases (${AppConfig.GITHUB_REPO})",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
