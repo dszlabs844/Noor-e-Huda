@@ -30,8 +30,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
@@ -90,6 +92,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -1000,10 +1003,186 @@ fun SettingsScreen(
             onDismissRequest = { showPrivacyDialog = false },
             title = { Text("Privacy Policy") },
             text = {
-                Text("Noor-e-Huda stores all bookmarks, last read positions, tasbeeh sessions, preferences, and Kids Mode stars locally on your device. No account or personal data upload is required.\n\nGPS location is requested only when you tap Use GPS inside the Qibla Compass. Online connectivity is used strictly for optional public release/live config checks and respectful ads, which collapse cleanly when offline.")
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "Privacy Policy — Noor-e-Huda",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Effective Date: December 31, 2026\nApp: Noor-e-Huda (v1.0, Build 8)\nDeveloper: DSZ Studio",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "1. Local Storage & App Data",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Noor-e-Huda is an offline-first app and does not require an account. Quran bookmarks, last read positions, Tasbeeh history and targets, translation and playback settings, theme/font preferences, prayer notification settings, Hanafi Asr calculation preferences, display name, and Kids Mode stars are stored locally on your device.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "2. Location",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Location access is optional and requested only when you tap \"Use GPS\". You may instead select your city or coordinates. Location is used to calculate prayer times and Qibla direction. DSZ Studio does not sell your location data.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "3. Advertising (Google AdMob)",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Noor-e-Huda uses Google AdMob to show ads, including bottom banner ads and occasional ads when you perform actions such as opening a Para or saving/exporting items.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "4. Data Collected & Shared by Ads",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Google AdMob may collect and share your IP address (which can indicate approximate location), Advertising ID and other device identifiers, app and ad interactions, and diagnostics, for advertising, analytics and fraud prevention. How Google uses this data:",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "https://policies.google.com/technologies/partner-sites",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        textDecoration = TextDecoration.Underline,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clickable {
+                                val webIntent = Intent(
+                                    Intent.ACTION_VIEW,
+                                    "https://policies.google.com/technologies/partner-sites".toUri()
+                                )
+                                runCatching {
+                                    context.startActivity(webIntent)
+                                }.onFailure {
+                                    val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                    cb?.setPrimaryClip(
+                                        ClipData.newPlainText(
+                                            "Google Partner Sites Policy",
+                                            "https://policies.google.com/technologies/partner-sites"
+                                        )
+                                    )
+                                    Toast.makeText(context, "Link copied to clipboard", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                            .padding(vertical = 8.dp)
+                            .testTag("privacy_policy_google_link")
+                    )
+                    Text(
+                        text = "5. Kids Mode",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Kids Mode progress and stars are stored locally on your device.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "6. Updates, Live Sync & Backups",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Optional online features (Auto-check on launch, Live content sync, Dynamic settings items, and Chrome releases fallback) connect to GitHub (dszlabs844/Noor-e-Huda) to check for app updates and live content. GitHub receives your IP address when the app connects. Exported JSON backups are created locally and shared only with apps you choose.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "7. Data Retention & Deletion",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Data stored by the app remains on your device until you clear app data or uninstall the app. Exported backup files remain until you delete them. Data processed by Google or GitHub is retained under their own policies.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "8. Your Choices",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "You can deny or revoke location permission, turn off optional online features, and reset or delete your Advertising ID in Android settings.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "9. Changes & Contact",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "We may update this policy when the app or its data practices change. For questions or privacy requests, contact:",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "dszlabs.844@gmail.com",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        textDecoration = TextDecoration.Underline,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .clickable {
+                                val mailIntent = Intent(Intent.ACTION_SENDTO).apply {
+                                    data = "mailto:dszlabs.844@gmail.com".toUri()
+                                    putExtra(Intent.EXTRA_SUBJECT, "Privacy Policy Inquiry — Noor-e-Huda")
+                                }
+                                runCatching {
+                                    context.startActivity(mailIntent)
+                                }.onFailure {
+                                    val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                    cb?.setPrimaryClip(ClipData.newPlainText("Support Email", "dszlabs.844@gmail.com"))
+                                    Toast.makeText(context, "Email copied to clipboard", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                            .padding(vertical = 8.dp)
+                            .testTag("privacy_policy_email_link")
+                    )
+                }
             },
             confirmButton = {
-                TextButton(onClick = { showPrivacyDialog = false }) { Text("Understood") }
+                TextButton(
+                    onClick = { showPrivacyDialog = false },
+                    modifier = Modifier.testTag("privacy_policy_understood_button")
+                ) {
+                    Text("Understood")
+                }
             }
         )
     }
