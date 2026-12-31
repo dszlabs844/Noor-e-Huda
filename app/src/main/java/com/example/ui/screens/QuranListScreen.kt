@@ -58,10 +58,11 @@ import com.example.data.quran.Surah
 import com.example.ui.QuranLoadState
 import com.example.ui.components.BookmarkIconButton
 import com.example.ui.components.NoorSegmentedTabs
-import com.example.ui.theme.AmiriFamily
 import com.example.ui.theme.Gold
 import com.example.ui.theme.GoldBright
 import com.example.ui.theme.SourceCodeProFamily
+import com.example.ui.theme.arabicDisplayTextStyle
+import com.example.ui.theme.quranArabicTextStyle
 
 @Composable
 fun QuranListScreen(
@@ -328,11 +329,14 @@ fun QuranListScreen(
                                         )
                                         Text(
                                             text = ab.arabicSnippet,
-                                            fontFamily = AmiriFamily,
-                                            fontSize = 15.sp,
+                                            style = quranArabicTextStyle(
+                                                fontSizeSp = 15f,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                textAlign = androidx.compose.ui.text.style.TextAlign.Start,
+                                                lineHeightMultiplier = 1.65f
+                                            ),
                                             maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
@@ -478,9 +482,10 @@ private fun SurahRowCard(
             }
             Text(
                 text = surah.nameArabic.removePrefix("سُورَةُ "),
-                fontFamily = AmiriFamily,
-                fontSize = 19.sp,
-                color = MaterialTheme.colorScheme.primary,
+                style = arabicDisplayTextStyle(
+                    fontSizeSp = 19f,
+                    color = MaterialTheme.colorScheme.primary
+                ),
                 modifier = Modifier.padding(end = 2.dp)
             )
             BookmarkIconButton(
@@ -542,9 +547,10 @@ private fun ParaRowCard(
             }
             Text(
                 text = para.nameArabic,
-                fontFamily = AmiriFamily,
-                fontSize = 18.sp,
-                color = MaterialTheme.colorScheme.primary
+                style = arabicDisplayTextStyle(
+                    fontSizeSp = 18f,
+                    color = MaterialTheme.colorScheme.primary
+                )
             )
         }
     }

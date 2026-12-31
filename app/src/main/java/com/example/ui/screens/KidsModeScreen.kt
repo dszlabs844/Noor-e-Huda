@@ -73,7 +73,7 @@ import com.example.data.content.LearningStep
 import com.example.data.content.ProphetStory
 import com.example.data.local.KidsCompletedItemEntity
 import com.example.ui.components.NoorSegmentedTabs
-import com.example.ui.theme.AmiriFamily
+import com.example.ui.theme.arabicDisplayTextStyle
 import com.example.ui.theme.Gold
 import com.example.ui.theme.GoldBright
 import com.example.ui.theme.KidsAmber
@@ -329,11 +329,12 @@ fun KidsModeScreen(
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = dua.arabic,
-                                fontFamily = AmiriFamily,
-                                fontSize = 24.sp,
-                                lineHeight = 38.sp,
-                                color = MaterialTheme.colorScheme.primary,
-                                textAlign = TextAlign.End,
+                                style = arabicDisplayTextStyle(
+                                    fontSizeSp = 23f,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    textAlign = TextAlign.End,
+                                    lineHeightMultiplier = 1.88f
+                                ),
                                 modifier = Modifier.fillMaxWidth()
                             )
                             Text(
@@ -620,9 +621,13 @@ private fun LearningStepCard(
                 )
                 Text(
                     text = step.arabic,
-                    fontFamily = AmiriFamily,
-                    fontSize = 18.sp,
-                    color = MaterialTheme.colorScheme.primary
+                    style = arabicDisplayTextStyle(
+                        fontSizeSp = 18f,
+                        color = MaterialTheme.colorScheme.primary,
+                        textAlign = TextAlign.End,
+                        lineHeightMultiplier = 1.78f
+                    ),
+                    modifier = Modifier.fillMaxWidth()
                 )
                 Text(
                     text = step.instruction,

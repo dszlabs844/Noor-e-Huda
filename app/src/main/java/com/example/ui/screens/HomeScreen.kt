@@ -64,12 +64,13 @@ import com.example.data.preferences.LiveContentState
 import com.example.data.preferences.RemoteThemeConfig
 import com.example.data.preferences.UserPreferences
 import com.example.data.quran.Ayah
-import com.example.ui.theme.AmiriFamily
 import com.example.ui.theme.DeepGreen
 import com.example.ui.theme.DeepGreenDark
 import com.example.ui.theme.Gold
 import com.example.ui.theme.GoldBright
 import com.example.ui.theme.SourceCodeProFamily
+import com.example.ui.theme.quranArabicTextStyle
+import com.example.ui.theme.urduNastaliqTextStyle
 
 @Composable
 fun HomeScreen(
@@ -628,21 +629,23 @@ private fun VerseOfDayCard(
             if (verse != null) {
                 Text(
                     text = verse.arabic,
-                    fontFamily = AmiriFamily,
-                    fontSize = 23.sp,
-                    lineHeight = 38.sp,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.End,
+                    style = quranArabicTextStyle(
+                        fontSizeSp = 23f,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.End,
+                        lineHeightMultiplier = 1.95f
+                    ),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = verse.urdu,
-                    fontFamily = AmiriFamily,
-                    fontSize = 16.sp,
-                    lineHeight = 26.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.End,
+                    style = urduNastaliqTextStyle(
+                        fontSizeSp = 15.5f,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.End,
+                        lineHeightMultiplier = 2.12f
+                    ),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(modifier = Modifier.height(6.dp))

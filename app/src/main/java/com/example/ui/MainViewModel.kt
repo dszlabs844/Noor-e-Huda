@@ -68,6 +68,7 @@ enum class TopDestination(val route: String) {
 }
 
 sealed interface AppScreen {
+    data object Welcome : AppScreen
     data object Splash : AppScreen
     data object Main : AppScreen
     data class SurahReader(val surahId: Int, val initialAyah: Int = 1) : AppScreen
@@ -134,7 +135,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _quranState = MutableStateFlow<QuranLoadState>(QuranLoadState.Loading)
     val quranState: StateFlow<QuranLoadState> = _quranState.asStateFlow()
 
-    private val _currentScreen = MutableStateFlow<AppScreen>(AppScreen.Splash)
+    private val initialLaunchScreen: AppScreen =
+        if (AppConfig.WELCOME_SCREEN_POLICY == AppConfig.WelcomeScreenPolicy.EVERY_COLD_START) {
+            AppScreen.Welcome
+        } else {
+            AppScreen.Splash
+        }
+
+    private val _currentScreen = MutableStateFlow<AppScreen>(initialLaunchScreen)
     val currentScreen: StateFlow<AppScreen> = _currentScreen.asStateFlow()
 
     private val _selectedTab = MutableStateFlow(TopDestination.HOME)
@@ -191,6 +199,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         startPrayerTicker()
         observePreferencesForPrayer()
         observeConnectivityForAutoUpdate()
+        if (AppConfig.WELCOME_SCREEN_POLICY != AppConfig.WelcomeScreenPolicy.EVERY_COLD_START) {
+            viewModelScope.launch {
+                val showWelcome = runCatching {
+                    prefsRepo.shouldShowWelcomeScreen(AppConfig.WELCOME_SCREEN_POLICY)
+                }.getOrDefault(true)
+                if (showWelcome && _currentScreen.value is AppScreen.Splash) {
+                    _currentScreen.value = AppScreen.Welcome
+                }
+            }
+        }
         // Pick daily default verse index based on day-of-year
         val dayOfYear = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
         _verseIndex.value = dayOfYear % IslamicContent.verseOfDayRefs.size
@@ -259,6 +277,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // Navigation
+    fun finishWelcome() {
+        if (_currentScreen.value is AppScreen.Welcome) {
+            _currentScreen.value = AppScreen.Splash
+            viewModelScope.launch {
+                runCatching { prefsRepo.markWelcomeScreenShown() }
+            }
+        }
+    }
+
     fun finishSplash() {
         if (_currentScreen.value is AppScreen.Splash) {
             _currentScreen.value = AppScreen.Main

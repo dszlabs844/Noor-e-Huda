@@ -135,17 +135,21 @@ private fun buildEffectiveColorScheme(
 fun NoorEHudaTheme(
     darkTheme: Boolean = false,
     isRtl: Boolean = false,
+    languageCode: String = "en",
     remoteTheme: RemoteThemeConfig = RemoteThemeConfig(),
     content: @Composable () -> Unit
 ) {
     val colorScheme = remember(darkTheme, remoteTheme) {
         buildEffectiveColorScheme(darkTheme, remoteTheme)
     }
+    val typography = remember(languageCode) {
+        buildNoorTypography(languageCode)
+    }
     val layoutDirection = if (isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
     CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = NoorTypography,
+            typography = typography,
             shapes = NoorShapes,
             content = content
         )

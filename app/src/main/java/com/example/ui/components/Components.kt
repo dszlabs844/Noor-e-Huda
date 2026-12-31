@@ -56,10 +56,10 @@ import com.example.AppConfig
 import com.example.R
 import com.example.data.content.IslamicContent
 import com.example.data.content.OfflineCity
-import com.example.ui.theme.AmiriFamily
 import com.example.ui.theme.Gold
 import com.example.ui.theme.GoldBright
 import com.example.ui.theme.SourceCodeProFamily
+import com.example.ui.theme.quranArabicTextStyle
 import com.google.android.gms.ads.AdListener
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AdSize
@@ -131,11 +131,12 @@ fun BismillahBanner(
         ) {
             Text(
                 text = stringResource(R.string.bismillah_arabic),
-                fontFamily = AmiriFamily,
-                fontSize = 26.sp,
-                lineHeight = 40.sp,
-                color = MaterialTheme.colorScheme.primary,
-                textAlign = TextAlign.Center
+                style = quranArabicTextStyle(
+                    fontSizeSp = 26f,
+                    color = MaterialTheme.colorScheme.primary,
+                    textAlign = TextAlign.Center,
+                    lineHeightMultiplier = 1.92f
+                )
             )
             if (showTranslation) {
                 Spacer(modifier = Modifier.height(4.dp))

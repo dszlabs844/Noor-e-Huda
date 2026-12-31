@@ -7,9 +7,11 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "noor_preferences")
@@ -76,6 +78,8 @@ class UserPreferencesRepository(private val context: Context) {
         val PRAYER_NOTIF = booleanPreferencesKey("prayer_notifications")
         val USER_NAME = stringPreferencesKey("user_name")
         val KIDS_STARS = intPreferencesKey("kids_stars")
+        val WELCOME_SEEN_ONCE = booleanPreferencesKey("welcome_seen_once")
+        val WELCOME_LAST_SHOWN_EPOCH_DAY = longPreferencesKey("welcome_last_shown_epoch_day")
     }
 
     val preferences: Flow<UserPreferences> = context.dataStore.data.map { p ->
@@ -239,6 +243,29 @@ class UserPreferencesRepository(private val context: Context) {
         context.dataStore.edit {
             val current = it[Keys.KIDS_STARS] ?: 0
             it[Keys.KIDS_STARS] = (current + delta).coerceAtLeast(0)
+        }
+    }
+
+    suspend fun shouldShowWelcomeScreen(policy: com.example.AppConfig.WelcomeScreenPolicy): Boolean {
+        if (policy == com.example.AppConfig.WelcomeScreenPolicy.EVERY_COLD_START) return true
+        val p = context.dataStore.data.first()
+        val seenOnce = p[Keys.WELCOME_SEEN_ONCE] ?: false
+        return when (policy) {
+            com.example.AppConfig.WelcomeScreenPolicy.EVERY_COLD_START -> true
+            com.example.AppConfig.WelcomeScreenPolicy.FIRST_INSTALL_ONLY -> !seenOnce
+            com.example.AppConfig.WelcomeScreenPolicy.ONCE_PER_DAY -> {
+                val todayEpochDay = System.currentTimeMillis() / 86_400_000L
+                val lastDay = p[Keys.WELCOME_LAST_SHOWN_EPOCH_DAY] ?: -1L
+                !seenOnce || lastDay != todayEpochDay
+            }
+        }
+    }
+
+    suspend fun markWelcomeScreenShown() {
+        val todayEpochDay = System.currentTimeMillis() / 86_400_000L
+        context.dataStore.edit {
+            it[Keys.WELCOME_SEEN_ONCE] = true
+            it[Keys.WELCOME_LAST_SHOWN_EPOCH_DAY] = todayEpochDay
         }
     }
 

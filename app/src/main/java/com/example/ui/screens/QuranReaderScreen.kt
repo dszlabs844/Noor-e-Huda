@@ -60,9 +60,11 @@ import com.example.ui.components.BismillahBanner
 import com.example.ui.components.BookmarkIconButton
 import com.example.ui.components.NoorScreenHeader
 import com.example.ui.components.PlayAudioIconButton
-import com.example.ui.theme.AmiriFamily
 import com.example.ui.theme.Gold
 import com.example.ui.theme.SourceCodeProFamily
+import com.example.ui.theme.arabicDisplayTextStyle
+import com.example.ui.theme.quranArabicTextStyle
+import com.example.ui.theme.urduNastaliqTextStyle
 
 @Composable
 fun SurahReaderScreen(
@@ -362,9 +364,10 @@ fun ParaReaderScreen(
                                 )
                                 Text(
                                     text = ayah.surahNameAr,
-                                    fontFamily = AmiriFamily,
-                                    fontSize = 18.sp,
-                                    color = MaterialTheme.colorScheme.primary
+                                    style = arabicDisplayTextStyle(
+                                        fontSizeSp = 18f,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
                                 )
                             }
                         }
@@ -600,11 +603,12 @@ private fun AyahCard(
 
             Text(
                 text = ayah.arabic,
-                fontFamily = AmiriFamily,
-                fontSize = arabicFontSp.sp,
-                lineHeight = (arabicFontSp * 1.72f).sp,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.End,
+                style = quranArabicTextStyle(
+                    fontSizeSp = arabicFontSp.toFloat(),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.End,
+                    lineHeightMultiplier = 1.98f
+                ),
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -614,11 +618,12 @@ private fun AyahCard(
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = ayah.urdu,
-                    fontFamily = AmiriFamily,
-                    fontSize = 18.sp,
-                    lineHeight = 30.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.End,
+                    style = urduNastaliqTextStyle(
+                        fontSizeSp = 16.5f,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.End,
+                        lineHeightMultiplier = 2.15f
+                    ),
                     modifier = Modifier.fillMaxWidth()
                 )
             }

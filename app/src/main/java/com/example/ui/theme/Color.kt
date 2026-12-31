@@ -2,23 +2,23 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Core Noor-e-Huda palette from PRD
-val DeepGreen = Color(0xFF0F4C3A)
-val DeepGreenDark = Color(0xFF002117)
+// Core Noor-e-Huda palette (emerald #145333, gold #D4AF37, soft ivory #F5F7F5)
+val DeepGreen = Color(0xFF145333)
+val DeepGreenDark = Color(0xFF0A2E1C)
 val DeepGreenContainer = Color(0xFFD6EDE3)
-val DeepGreenSoft = Color(0xFF1D6B53)
+val DeepGreenSoft = Color(0xFF1D6B48)
 val EmeraldSurfaceDark = Color(0xFF132620)
 val EmeraldCardDark = Color(0xFF18312A)
 
-val Gold = Color(0xFFC9A227)
-val GoldBright = Color(0xFFECC246)
-val GoldContainer = Color(0xFFF9EFC7)
+val Gold = Color(0xFFD4AF37)
+val GoldBright = Color(0xFFECC854)
+val GoldContainer = Color(0xFFF9F1D4)
 val GoldContainerDark = Color(0xFF47370A)
 
-val LightSurface = Color(0xFFF5FEF8)
-val LightSurfaceVariant = Color(0xFFE4F0E9)
+val LightSurface = Color(0xFFF5F7F5)
+val LightSurfaceVariant = Color(0xFFE6EEE9)
 val LightCard = Color(0xFFFFFFFF)
-val LightOutline = Color(0xFFBFD1C7)
+val LightOutline = Color(0xFFC2D1C8)
 val LightOnSurface = Color(0xFF0E211A)
 val LightOnSurfaceVariant = Color(0xFF435950)
 

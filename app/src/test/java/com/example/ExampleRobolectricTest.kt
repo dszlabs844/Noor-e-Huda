@@ -329,4 +329,37 @@ class ExampleRobolectricTest {
         val manifestOffline = GitHubUpdateChecker.fetchManifestWithFailover(isOnline = false)
         assertTrue(manifestOffline is ManifestFetchResult.Offline)
     }
+
+    @Test
+    fun `welcome screen policy persists and github repo remains intact`() = runTest {
+        assertEquals("dszlabs844/Noor-e-Huda", AppConfig.GITHUB_REPO)
+        assertEquals(AppConfig.WelcomeScreenPolicy.EVERY_COLD_START, AppConfig.WELCOME_SCREEN_POLICY)
+
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val repo = UserPreferencesRepository(context)
+        assertTrue(repo.shouldShowWelcomeScreen(AppConfig.WelcomeScreenPolicy.EVERY_COLD_START))
+        assertTrue(repo.shouldShowWelcomeScreen(AppConfig.WelcomeScreenPolicy.FIRST_INSTALL_ONLY))
+        assertTrue(repo.shouldShowWelcomeScreen(AppConfig.WelcomeScreenPolicy.ONCE_PER_DAY))
+
+        repo.markWelcomeScreenShown()
+
+        val repo2 = UserPreferencesRepository(context)
+        assertTrue(repo2.shouldShowWelcomeScreen(AppConfig.WelcomeScreenPolicy.EVERY_COLD_START))
+        assertFalse(repo2.shouldShowWelcomeScreen(AppConfig.WelcomeScreenPolicy.FIRST_INSTALL_ONLY))
+        assertFalse(repo2.shouldShowWelcomeScreen(AppConfig.WelcomeScreenPolicy.ONCE_PER_DAY))
+    }
+
+    @Test
+    fun `typography builds cleanly for English, Urdu, and Arabic locales`() {
+        val enType = com.example.ui.theme.buildNoorTypography("en")
+        val urType = com.example.ui.theme.buildNoorTypography("ur")
+        val arType = com.example.ui.theme.buildNoorTypography("ar")
+
+        assertEquals(com.example.ui.theme.CinzelFamily, enType.headlineLarge.fontFamily)
+        assertEquals(com.example.ui.theme.InterFamily, enType.bodyMedium.fontFamily)
+        assertEquals(com.example.ui.theme.NotoNastaliqUrduFamily, urType.headlineLarge.fontFamily)
+        assertEquals(com.example.ui.theme.NotoSansArabicFamily, urType.labelLarge.fontFamily)
+        assertEquals(com.example.ui.theme.NotoNaskhArabicFamily, arType.headlineLarge.fontFamily)
+        assertEquals(com.example.ui.theme.NotoSansArabicFamily, arType.bodyMedium.fontFamily)
+    }
 }

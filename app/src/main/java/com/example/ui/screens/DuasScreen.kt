@@ -41,8 +41,9 @@ import com.example.data.local.DuaBookmarkEntity
 import com.example.ui.components.BookmarkIconButton
 import com.example.ui.components.NoorScreenHeader
 import com.example.ui.components.PlayAudioIconButton
-import com.example.ui.theme.AmiriFamily
 import com.example.ui.theme.Gold
+import com.example.ui.theme.arabicDisplayTextStyle
+import com.example.ui.theme.urduNastaliqTextStyle
 
 @Composable
 fun DuasScreen(
@@ -145,11 +146,12 @@ fun DuasScreen(
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
                             text = dua.arabic,
-                            fontFamily = AmiriFamily,
-                            fontSize = 24.sp,
-                            lineHeight = 40.sp,
-                            color = MaterialTheme.colorScheme.primary,
-                            textAlign = TextAlign.End,
+                            style = arabicDisplayTextStyle(
+                                fontSizeSp = 23f,
+                                color = MaterialTheme.colorScheme.primary,
+                                textAlign = TextAlign.End,
+                                lineHeightMultiplier = 1.92f
+                            ),
                             modifier = Modifier.fillMaxWidth()
                         )
                         Spacer(modifier = Modifier.height(8.dp))
@@ -157,11 +159,12 @@ fun DuasScreen(
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = dua.urdu,
-                            fontFamily = AmiriFamily,
-                            fontSize = 17.sp,
-                            lineHeight = 28.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.End,
+                            style = urduNastaliqTextStyle(
+                                fontSizeSp = 15.5f,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.End,
+                                lineHeightMultiplier = 2.12f
+                            ),
                             modifier = Modifier.fillMaxWidth()
                         )
                         Spacer(modifier = Modifier.height(6.dp))

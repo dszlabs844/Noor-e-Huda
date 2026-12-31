@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -87,6 +88,7 @@ import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.SplashScreen
 import com.example.ui.screens.SurahReaderScreen
 import com.example.ui.screens.TasbeehQiblaScreen
+import com.example.ui.screens.WelcomeScreen
 import com.example.ui.theme.NoorEHudaTheme
 
 class MainActivity : ComponentActivity() {
@@ -224,9 +226,22 @@ fun NoorEHudaRoot(vm: MainViewModel = viewModel()) {
         }
     }
 
-    NoorEHudaTheme(darkTheme = effectiveDarkTheme, isRtl = isRtl, remoteTheme = remoteTheme) {
-        Crossfade(targetState = currentScreen, label = "screen_transition") { screen ->
+    NoorEHudaTheme(
+        darkTheme = effectiveDarkTheme,
+        isRtl = isRtl,
+        languageCode = prefs.languageCode,
+        remoteTheme = remoteTheme
+    ) {
+        Crossfade(
+            targetState = currentScreen,
+            animationSpec = tween(durationMillis = 550),
+            label = "screen_transition"
+        ) { screen ->
             when (screen) {
+                is AppScreen.Welcome -> {
+                    WelcomeScreen(onOpened = vm::finishWelcome)
+                }
+
                 is AppScreen.Splash -> {
                     SplashScreen(onFinished = vm::finishSplash)
                 }

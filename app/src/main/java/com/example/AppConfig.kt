@@ -13,6 +13,20 @@ object AppConfig {
     const val GITHUB_LATEST_RELEASE_API_URL = "https://api.github.com/repos/$GITHUB_REPO/releases/latest"
 
     /**
+     * Controls how often Step 1 (Dera Shah Zubair 2027 Welcome Screen) appears on launch:
+     * - EVERY_COLD_START: Always show Step 1 -> Tap to Open -> Step 2 -> Home (default)
+     * - ONCE_PER_DAY: Show Step 1 once per calendar day, otherwise go straight to Step 2
+     * - FIRST_INSTALL_ONLY: Show Step 1 only on the very first install launch
+     */
+    enum class WelcomeScreenPolicy {
+        EVERY_COLD_START,
+        ONCE_PER_DAY,
+        FIRST_INSTALL_ONLY
+    }
+
+    val WELCOME_SCREEN_POLICY: WelcomeScreenPolicy = WelcomeScreenPolicy.EVERY_COLD_START
+
+    /**
      * =========================================================================
      * MULTI-CHANNEL ZERO-LOGIN UPDATE SYSTEM (`version.json` + FAILOVER MIRRORS)
      * =========================================================================

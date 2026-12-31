@@ -102,7 +102,7 @@ import com.example.data.local.TasbeehSessionEntity
 import com.example.data.preferences.UserPreferences
 import com.example.ui.components.CityPickerDialog
 import com.example.ui.components.NoorSegmentedTabs
-import com.example.ui.theme.AmiriFamily
+import com.example.ui.theme.arabicDisplayTextStyle
 import com.example.ui.theme.DeepGreen
 import com.example.ui.theme.Gold
 import com.example.ui.theme.GoldBright
@@ -275,11 +275,13 @@ private fun TasbeehTabContent(
                 ) {
                     Text(
                         text = activePreset.arabic,
-                        fontFamily = AmiriFamily,
-                        fontSize = 32.sp,
-                        lineHeight = 46.sp,
-                        color = MaterialTheme.colorScheme.primary,
-                        textAlign = TextAlign.Center
+                        style = arabicDisplayTextStyle(
+                            fontSizeSp = 30f,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center,
+                            lineHeightMultiplier = 1.75f
+                        )
                     )
                     Text(
                         text = activePreset.meaning,
