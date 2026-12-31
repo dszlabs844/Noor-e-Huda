@@ -45,6 +45,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -242,11 +243,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun observeConnectivityForAutoUpdate() {
         viewModelScope.launch {
             isOnline.collect { online ->
-                if (online && !autoCheckedGitHubRelease) {
+                if (!online) return@collect
+                val savedPrefs = runCatching { prefsRepo.updatePreferences.first() }.getOrDefault(updatePrefs.value)
+                if (!savedPrefs.autoCheckEnabled) return@collect
+                if (!autoCheckedGitHubRelease) {
                     autoCheckedGitHubRelease = true
                     checkGitHubReleaseInternal(manual = false)
                 }
-                if (online && !autoCheckedForOnline && updatePrefs.value.autoCheckEnabled && AppConfig.isUpdateSystemConfigured) {
+                if (!autoCheckedForOnline && AppConfig.isUpdateSystemConfigured) {
                     autoCheckedForOnline = true
                     performUpdateSync(manual = false)
                 }
@@ -379,7 +383,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // Reading Preferences
     fun adjustQuranFontSp(delta: Int) {
         viewModelScope.launch {
-            prefsRepo.setQuranArabicFontSp(preferences.value.quranArabicFontSp + delta)
+            prefsRepo.adjustQuranArabicFontSp(delta)
         }
     }
 
@@ -388,11 +392,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun toggleUrduTranslation() {
-        viewModelScope.launch { prefsRepo.setShowUrdu(!preferences.value.showUrduTranslation) }
+        viewModelScope.launch { prefsRepo.toggleShowUrdu() }
     }
 
     fun toggleEnglishTranslation() {
-        viewModelScope.launch { prefsRepo.setShowEnglish(!preferences.value.showEnglishTranslation) }
+        viewModelScope.launch { prefsRepo.toggleShowEnglish() }
     }
 
     fun setDarkTheme(enabled: Boolean) {
@@ -590,25 +594,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // Multi-channel update preference toggles (isolated in noor_remote_theme DataStore)
     fun setAutoCheckUpdates(enabled: Boolean) {
         viewModelScope.launch {
-            prefsRepo.saveUpdatePreferences(updatePrefs.value.copy(autoCheckEnabled = enabled))
+            prefsRepo.updateUpdatePreferences { it.copy(autoCheckEnabled = enabled) }
         }
     }
 
     fun setLiveContentSync(enabled: Boolean) {
         viewModelScope.launch {
-            prefsRepo.saveUpdatePreferences(updatePrefs.value.copy(liveContentSyncEnabled = enabled))
+            prefsRepo.updateUpdatePreferences { it.copy(liveContentSyncEnabled = enabled) }
         }
     }
 
     fun setDynamicSettingsEnabled(enabled: Boolean) {
         viewModelScope.launch {
-            prefsRepo.saveUpdatePreferences(updatePrefs.value.copy(dynamicSettingsEnabled = enabled))
+            prefsRepo.updateUpdatePreferences { it.copy(dynamicSettingsEnabled = enabled) }
         }
     }
 
     fun setPreferChromeFallback(enabled: Boolean) {
         viewModelScope.launch {
-            prefsRepo.saveUpdatePreferences(updatePrefs.value.copy(preferChromeFallback = enabled))
+            prefsRepo.updateUpdatePreferences { it.copy(preferChromeFallback = enabled) }
         }
     }
 
@@ -639,12 +643,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private suspend fun checkGitHubReleaseInternal(manual: Boolean) {
         _isCheckingRelease.value = true
+        val nowMs = System.currentTimeMillis()
         val result = GitHubReleaseUpdater.checkLatestRelease(
             context = getApplication(),
             isOnline = isOnline.value
         )
         _isCheckingRelease.value = false
         _releaseCheckResult.value = result
+
+        val statusLabel = when (result) {
+            is ReleaseCheckResult.UpdateAvailable -> "Update ${result.release.tagName}"
+            is ReleaseCheckResult.UpToDate -> "Up to date"
+            is ReleaseCheckResult.NoInternet -> "Offline"
+            is ReleaseCheckResult.RateLimited -> "Rate limited"
+            is ReleaseCheckResult.NoRelease -> "No release"
+            is ReleaseCheckResult.Error -> "Check failed"
+        }
+        runCatching {
+            prefsRepo.updateLiveContentState {
+                it.copy(
+                    lastCheckedEpochMs = nowMs,
+                    lastSourceStatus = statusLabel
+                )
+            }
+        }
 
         when (result) {
             is ReleaseCheckResult.UpdateAvailable -> {

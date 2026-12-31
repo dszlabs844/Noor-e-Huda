@@ -8,9 +8,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
@@ -59,10 +62,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.core.AdManager
 import com.example.core.ApkDownloadState
+import com.example.core.AudioPlaybackState
 import com.example.core.GitHubReleaseUpdater
 import com.example.data.content.IslamicContent
 import com.example.ui.AppScreen
@@ -137,8 +144,27 @@ fun NoorEHudaRoot(vm: MainViewModel = viewModel()) {
     val kidsCompleted by vm.kidsCompletedItems.collectAsStateWithLifecycle()
     val searchResults by vm.searchResults.collectAsStateWithLifecycle()
     val playingAudioKey by vm.ttsHelper.playingKey.collectAsStateWithLifecycle()
+    val audioPlaybackState by vm.ttsHelper.playbackState.collectAsStateWithLifecycle()
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    // Pause recitation cleanly when app enters background, while surviving screen rotation.
+    DisposableEffect(lifecycleOwner, activity) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP && activity?.isChangingConfigurations != true) {
+                vm.ttsHelper.pause()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(audioPlaybackState) {
+        val err = audioPlaybackState as? AudioPlaybackState.Error ?: return@LaunchedEffect
+        Toast.makeText(context, err.message, Toast.LENGTH_SHORT).show()
+    }
 
     var pendingInstallFile by remember { mutableStateOf<Pair<java.io.File, Long>?>(null) }
+    var autoLaunchedInstallerVersion by rememberSaveable { mutableStateOf<Long?>(null) }
 
     val launchApkInstaller: (java.io.File) -> Unit = { apkFile ->
         runCatching {
@@ -155,15 +181,18 @@ fun NoorEHudaRoot(vm: MainViewModel = viewModel()) {
             vm.onUnknownAppsPermissionReturned(granted, pending.first, pending.second)
             if (granted) {
                 pendingInstallFile = null
+                autoLaunchedInstallerVersion = pending.second
                 launchApkInstaller(pending.first)
             }
         }
     }
 
-    // Auto-launch installer once verified APK is ready and permission is already granted.
+    // Auto-launch installer once per verified APK version (avoids re-opening on screen rotation).
     LaunchedEffect(apkDownloadState) {
         val ready = apkDownloadState as? ApkDownloadState.ReadyToInstall ?: return@LaunchedEffect
+        if (autoLaunchedInstallerVersion == ready.versionCode) return@LaunchedEffect
         if (GitHubReleaseUpdater.canRequestPackageInstalls(context)) {
+            autoLaunchedInstallerVersion = ready.versionCode
             launchApkInstaller(ready.apkFile)
         } else {
             pendingInstallFile = ready.apkFile to ready.versionCode

@@ -143,12 +143,40 @@ class UserPreferencesRepository(private val context: Context) {
         }
     }
 
+    suspend fun adjustQuranArabicFontSp(delta: Int) {
+        context.dataStore.edit {
+            val current = (it[Keys.QURAN_FONT_SP] ?: 28).coerceIn(18, 42)
+            val clamped = (current + delta).coerceIn(18, 42)
+            val scaleIndex = when {
+                clamped <= 24 -> 0
+                clamped <= 32 -> 1
+                else -> 2
+            }
+            it[Keys.QURAN_FONT_SP] = clamped
+            it[Keys.FONT_SCALE] = scaleIndex
+        }
+    }
+
     suspend fun setShowUrdu(show: Boolean) {
         context.dataStore.edit { it[Keys.SHOW_URDU] = show }
     }
 
+    suspend fun toggleShowUrdu() {
+        context.dataStore.edit {
+            val current = it[Keys.SHOW_URDU] ?: true
+            it[Keys.SHOW_URDU] = !current
+        }
+    }
+
     suspend fun setShowEnglish(show: Boolean) {
         context.dataStore.edit { it[Keys.SHOW_ENGLISH] = show }
+    }
+
+    suspend fun toggleShowEnglish() {
+        context.dataStore.edit {
+            val current = it[Keys.SHOW_ENGLISH] ?: true
+            it[Keys.SHOW_ENGLISH] = !current
+        }
     }
 
     suspend fun setLastRead(surahId: Int, paraNumber: Int, ayahNumber: Int, mode: String) {
@@ -254,6 +282,17 @@ class UserPreferencesRepository(private val context: Context) {
         }
     }
 
+    suspend fun updateLiveContentState(transform: (LiveContentState) -> LiveContentState) {
+        context.remoteThemeDataStore.edit { p ->
+            val current = p[liveContentKey]?.takeIf { it.isNotBlank() }?.let {
+                LiveContentState.fromJsonString(it)
+            } ?: LiveContentState(theme = RemoteThemeConfig.fromJsonString(p[remoteThemeKey]))
+            val updated = transform(current)
+            p[liveContentKey] = updated.toJsonString()
+            p[remoteThemeKey] = updated.theme.toJsonString()
+        }
+    }
+
     val updatePreferences: Flow<UpdatePreferencesState> = context.remoteThemeDataStore.data.map { p ->
         UpdatePreferencesState.fromJsonString(p[updatePrefsKey])
     }
@@ -261,6 +300,13 @@ class UserPreferencesRepository(private val context: Context) {
     suspend fun saveUpdatePreferences(prefs: UpdatePreferencesState) {
         context.remoteThemeDataStore.edit {
             it[updatePrefsKey] = prefs.toJsonString()
+        }
+    }
+
+    suspend fun updateUpdatePreferences(transform: (UpdatePreferencesState) -> UpdatePreferencesState) {
+        context.remoteThemeDataStore.edit { p ->
+            val current = UpdatePreferencesState.fromJsonString(p[updatePrefsKey])
+            p[updatePrefsKey] = transform(current).toJsonString()
         }
     }
 }

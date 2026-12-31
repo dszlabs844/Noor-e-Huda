@@ -206,6 +206,8 @@ object GitHubReleaseUpdater {
                 val body = response.body?.string().orEmpty()
                 parseLatestReleaseJson(body, installedCode)
             }
+        } catch (ce: kotlinx.coroutines.CancellationException) {
+            throw ce
         } catch (_: UnknownHostException) {
             ReleaseCheckResult.NoInternet
         } catch (_: SocketTimeoutException) {

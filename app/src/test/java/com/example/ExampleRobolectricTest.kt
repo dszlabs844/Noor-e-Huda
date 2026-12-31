@@ -4,10 +4,14 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.example.core.GitHubReleaseUpdater
 import com.example.core.GitHubUpdateChecker
+import com.example.core.ManifestFetchResult
 import com.example.core.ReleaseCheckResult
 import com.example.data.preferences.LiveContentState
 import com.example.data.preferences.RemoteBannerConfig
 import com.example.data.preferences.RemoteThemeConfig
+import com.example.data.preferences.UserPreferencesRepository
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -275,5 +279,54 @@ class ExampleRobolectricTest {
         """.trimIndent()
         val noApk = GitHubReleaseUpdater.parseLatestReleaseJson(noApkJson, installedVersionCode = 1)
         assertTrue(noApk is ReleaseCheckResult.NoRelease)
+    }
+
+    @Test
+    fun `settings options persist across repository recreation and atomic update toggles`() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val repo1 = UserPreferencesRepository(context)
+        repo1.setDarkTheme(true)
+        repo1.setLanguage("ur")
+        repo1.setFontScaleIndex(2)
+        repo1.setHanafiAsr(false)
+        repo1.setTasbeehHaptic(false)
+        repo1.setPrayerNotifications(true)
+        repo1.setUserName("Test User")
+        repo1.updateUpdatePreferences { it.copy(autoCheckEnabled = false) }
+        repo1.updateUpdatePreferences { it.copy(liveContentSyncEnabled = false) }
+        repo1.updateUpdatePreferences { it.copy(preferChromeFallback = true) }
+
+        val repo2 = UserPreferencesRepository(context)
+        val saved = repo2.preferences.first()
+        assertTrue(saved.darkTheme)
+        assertEquals("ur", saved.languageCode)
+        assertEquals(2, saved.fontScaleIndex)
+        assertEquals(36, saved.quranArabicFontSp)
+        assertFalse(saved.isHanafiAsr)
+        assertFalse(saved.tasbeehHapticEnabled)
+        assertTrue(saved.prayerNotificationsEnabled)
+        assertEquals("Test User", saved.userName)
+
+        val savedUpdatePrefs = repo2.updatePreferences.first()
+        assertFalse(savedUpdatePrefs.autoCheckEnabled)
+        assertFalse(savedUpdatePrefs.liveContentSyncEnabled)
+        assertTrue(savedUpdatePrefs.dynamicSettingsEnabled)
+        assertTrue(savedUpdatePrefs.preferChromeFallback)
+    }
+
+    @Test
+    fun `backend update calls handle offline and invalid responses without throwing`() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val releaseOffline = GitHubReleaseUpdater.checkLatestRelease(context, isOnline = false)
+        assertTrue(releaseOffline is ReleaseCheckResult.NoInternet)
+
+        val releaseBadJson = GitHubReleaseUpdater.parseLatestReleaseJson("{not valid json", installedVersionCode = 1)
+        assertTrue(releaseBadJson is ReleaseCheckResult.Error)
+
+        val releaseEmpty = GitHubReleaseUpdater.parseLatestReleaseJson("   ", installedVersionCode = 1)
+        assertTrue(releaseEmpty is ReleaseCheckResult.NoRelease)
+
+        val manifestOffline = GitHubUpdateChecker.fetchManifestWithFailover(isOnline = false)
+        assertTrue(manifestOffline is ManifestFetchResult.Offline)
     }
 }
